@@ -9,7 +9,7 @@
     {
       packages.x86_64-linux.default = pkgs.python3Packages.buildPythonApplication {
         pname = "yt-dlp-animepahe";
-        version = "2026.12.4";
+        version = "2026.12.6";
         src = ./.;
         pyproject = true;
 

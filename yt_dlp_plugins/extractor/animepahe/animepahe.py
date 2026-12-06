@@ -154,7 +154,6 @@ class AnimepaheSearchIE(SearchInfoExtractor, PaheIE):
             query,
             query={'m': 'search', 'q': query},
             headers=self._HEADERS,
-            impersonate=True,
             require_impersonation=True,
         )
         if result.get('from') is None:

@@ -9,7 +9,7 @@ namespace = true
 
 [project]
 name = "yt-dlp-animepahe"
-version = "2026.12.4"
+version = "2026.12.6"
 description = 'Animepahe extractor plugin for yt-dlp'
 readme = "README.md"
 requires-python = ">=3.11"
