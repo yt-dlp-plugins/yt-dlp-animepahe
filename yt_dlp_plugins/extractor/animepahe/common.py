@@ -1,3 +1,6 @@
+# SPDX license identifier: GPL-3.0-or-later
+# Copyright Asep5K 2026
+
 import itertools
 import re
 from collections.abc import Iterator
@@ -17,11 +20,11 @@ from yt_dlp.utils import (
 class AnimepaheBaseIE(InfoExtractor):
     PAHE_BASE_URL_RE = r'https://animepahe\.(?:com|pw|org)%s'
     _DATA_RE = re.compile(
-        r'data-(?:src|url)="(?P<url>[^"]+)"[^>]*?data-fansub="(?P<fnsub>[^"]+)"[^>]*?data-resolution="(?P<height>[^"]+)"[^>]*?data-audio="(?P<lang>[^"]+)"'
+        pattern=r'data-(?:src|url)="(?P<url>[^"]+)"[^>]*?data-fansub="(?P<fnsub>[^"]+)"[^>]*?data-resolution="(?P<height>[^"]+)"[^>]*?data-audio="(?P<lang>[^"]+)"'
     )
     _HEADERS = {
-        'referer': 'https://animepahe.pw/',
-        'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:155.0) Gecko/20100101 Firefox/155.0',
+        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0',
+        'Referer': 'https://animepahe.pw/',
     }
 
     """
@@ -32,43 +35,43 @@ class AnimepaheBaseIE(InfoExtractor):
 
     @staticmethod
     def title(title: str) -> str:
-        clean = re.sub(r'animepahe|[\.:\',!]', '', title)
-        return re.sub(r'\s+', ' ', clean).strip()
+        clean: str = re.sub(pattern=r'animepahe|[\.:\',!]', repl='', string=title)
+        return re.sub(pattern=r'\s+', repl=' ', string=clean).strip()
 
     @staticmethod
     def series(title: str) -> str:
-        return re.sub(r'(?i)ep\s*\d+', '', title).strip()
+        return re.sub(pattern=r'(?i)ep\s*\d+', repl='', string=title).strip()
 
     @staticmethod
     def episode_num(title: str) -> int | None:
-        match = re.search(r'(?i)ep\s*(?P<num>\d+)', title)
-        return str_to_int(match.group('num')) if match else None
+        match: re.Match[str] | None = re.search(pattern=r'(?i)ep\s*(?P<num>\d+)', string=title)
+        return str_to_int(int_str=match.group('num')) if match else None
 
     @staticmethod
     def _get_thumbnail(page: str) -> str | None:
         for s in ('sequel', 'prequel'):
-            src = get_element_by_class(f'{s} hidden-sm-down', page)
+            src = get_element_by_class(class_name=f'{s} hidden-sm-down', html=page)
             if src:
-                match = re.search(r'data-src="(?P<img>[^"]+)"', src)
+                match: re.Match[str] | None = re.search(pattern=r'data-src="(?P<img>[^"]+)"', string=src)
                 return match.group('img') if match else None
         return None
 
     def _download_webpage(self, *args: Any, **kwargs: Any) -> str:
-        return super()._download_webpage(*args, **kwargs, headers=self._HEADERS, impersonate=True)
+        return super()._download_webpage(*args, **kwargs, headers=self._HEADERS, require_impersonation=True)
 
     def _yield_formats(self, content: str) -> Iterator[dict[str, str | int | dict[str, str] | None]]:
-        lang_pref = self._configuration_arg(key='lang', default='all')
-        skipped_langs = set()
-        for data in self._DATA_RE.finditer(content):
-            self.write_debug(f'data from _yield_formats: {data}')
+        lang_pref: list[str] = self._configuration_arg(key='lang', default='all')
+        skipped_langs: set[str] = set()
+        for data in self._DATA_RE.finditer(string=content):
+            self.write_debug(msg=f'data from _yield_formats: {data}')
             lang_code = ISO639Utils.long2short(lang := data.group('lang'))
-            self.write_debug(f'lang code: {lang_code}')
+            self.write_debug(msg=f'lang code: {lang_code}')
             if 'all' not in lang_pref and lang_code not in lang_pref:
                 if lang_code not in skipped_langs:
-                    self.write_debug(f'Skipping {lang_code!r}: not in preferred languages {lang_pref!r}')
+                    self.write_debug(msg=f'Skipping {lang_code!r}: not in preferred languages {lang_pref!r}')
                     skipped_langs.add(lang_code)
                 continue
-            if not (url := self._get_m3u8_url(data.group('url'))):
+            if not (url := self._get_m3u8_url(url=data.group('url'))):
                 continue
 
             yield {
@@ -82,7 +85,7 @@ class AnimepaheBaseIE(InfoExtractor):
             }
 
     def _get_m3u8_url(self, url: str) -> str | None:
-        fatal = not self.get_param('ignore_no_formats_error')
+        fatal: bool = not self.get_param(name='ignore_no_formats_error')
         if not (
             encoded_page := self._download_webpage(
                 url,
@@ -92,15 +95,17 @@ class AnimepaheBaseIE(InfoExtractor):
             )
         ):
             return None
-        decoded_page = decode_packed_codes(encoded_page)
-        return self._search_regex(r'const\s*source\s*=\\\'([^\\]+)\\', decoded_page, name='m3u8 url', fatal=fatal)
+        decoded_page: str = decode_packed_codes(code=encoded_page)
+        return self._search_regex(
+            pattern=r'const\s*source\s*=\\\'([^\\]+)\\', string=decoded_page, name='m3u8 url', fatal=fatal
+        )
 
     def _yield_entries(
         self, playlist_url: str, playlist_id: str, playlist_title: str
     ) -> Iterator[dict[str, str | None | float]]:
-        base_url = playlist_url.replace('/anime/', '/play/')
-        for anime in self._fetch_page_entries(playlist_url, playlist_id):
-            episode_num = str_to_int(anime.get('episode'))
+        base_url: str = playlist_url.replace('/anime/', '/play/')
+        for anime in self._fetch_page_entries(playlist_id):
+            episode_num: int = str_to_int(int_str=anime.get('episode'))
             yield self.url_result(
                 url_transparent=True,
                 url=f'{base_url}/{anime.get("session")}',
@@ -108,24 +113,24 @@ class AnimepaheBaseIE(InfoExtractor):
                 video_id=anime.get('id'),
                 video_title=f'{playlist_title} Episode {episode_num}',
                 episode_number=episode_num,
-                duration=parse_duration(anime.get('duration')),
+                duration=parse_duration(s=anime.get('duration')),
                 thumbnail=anime.get('snapshot'),
-                language=ISO639Utils.long2short(anime.get('audio')),
+                language=ISO639Utils.long2short(code=anime.get('audio')),
                 series=playlist_title,
             )
 
-    def _fetch_page_entries(self, url: str, playlist_id: str) -> Iterator[dict[str, str | int]]:
-        for page_num in itertools.count(1):
+    def _fetch_page_entries(self, playlist_id: str) -> Iterator[dict[str, str | int]]:
+        for page_num in itertools.count(start=1):
             result = self._download_json(
                 url_or_request='https://animepahe.pw/api',
                 video_id=playlist_id,
-                query={'m': 'release', 'id': playlist_id, 'sort': 'episode_asc', 'page': str(page_num)},
+                query={'m': 'release', 'id': playlist_id, 'sort': 'episode_asc', 'page': str(object=page_num)},
                 note=f'Downloading page {page_num}',
                 headers=self._HEADERS,
-                impersonate=True,
+                require_impersonation=True,
             )
 
-            yield from self._yield_json(result)
+            yield from self._yield_json(j=result)
 
             # End pagination if no next page is found.
             if not result.get('next_page_url'):
